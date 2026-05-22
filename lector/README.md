@@ -24,6 +24,23 @@ mvn test 2>&1 | lector
 
 The command is executed normally. Lector captures stdout/stderr, chooses the JVM analyzer for Maven/Gradle/Java commands, parses stack frames, filters common framework frames, and emits a bounded JSON report.
 
+## Beacon Stream
+
+Use `--json-stream` when an agent or CI system wants live typed events while the command is still running:
+
+```powershell
+lector run --json-stream -- mvn test
+mvn test 2>&1 | lector --json-stream
+```
+
+The stream is newline-delimited JSON. Beacon events come first, followed by one final report:
+
+```json
+{"kind":"beacon","type":"process.started","severity":"info",...}
+{"kind":"beacon","type":"failure.first_seen","severity":"error",...}
+{"kind":"final","report":{...}}
+```
+
 ## Reality Check
 
 This is feasible if the first version stays disciplined. The valuable product is not a generic regex wrapper; it is a runner plus domain analyzers that return small, stable, re-queryable artifacts.

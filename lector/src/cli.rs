@@ -21,6 +21,9 @@ pub enum Command {
 
 #[derive(Debug, Args)]
 pub struct RunArgs {
+    #[arg(long)]
+    pub json_stream: bool,
+
     #[arg(long, default_value = ".")]
     pub cwd: PathBuf,
 

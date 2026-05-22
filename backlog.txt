@@ -1,0 +1,210 @@
+Lector Backlog
+Date: 2026-05-22
+
+Current State
+-------------
+- Workspace contains two projects:
+  - lector/: Rust diagnostic runner.
+  - target-java-app/: Maven/JUnit target project for testing JVM diagnostics.
+- Lector supports:
+  - `lector run -- <command>` direct command execution.
+  - `<command> 2>&1 | lector` stdin analysis.
+  - `--json-stream` beacon mode for direct run and stdin mode.
+  - Compact JSON final reports.
+  - Internal/external/none scope classification.
+  - Passed/new/infra/unknown verdict classification.
+  - Windows command resolution for tools like `mvn.cmd`.
+  - Non-UTF-8 tolerant stdin decoding for Windows/Maven output.
+  - Surefire text report joining from `target/surefire-reports/*.txt`.
+  - Bounded `stdout_excerpt` for successful builds.
+- Current beacon types:
+  - `process.started`
+  - `build.phase`
+  - `tests.progress`
+  - `failure.first_seen`
+  - `process.exited`
+- Rust structure has been split into focused modules:
+  - `src/event.rs`: output event and beacon data model.
+  - `src/beacon.rs`: stream beacon detection.
+  - `src/report.rs`: final report contract and shared helpers.
+  - `src/command.rs`: command execution and stream orchestration.
+  - `src/analyzer/jvm/mod.rs`: JVM analyzer orchestration.
+  - `src/analyzer/jvm/parser.rs`: JVM stack frame parsing.
+  - `src/analyzer/jvm/classifier.rs`: JVM scope/verdict/root classification.
+  - `src/analyzer/jvm/surefire.rs`: Surefire report joining.
+- Verification at this checkpoint:
+  - `cargo fmt --check` passes.
+  - `cargo test` passes with 8 tests.
+
+Immediate Product Principle
+---------------------------
+- Help and CLI usage text should be short and human-readable.
+- Diagnostic output should be structured, stable, and token-efficient.
+- Natural language should appear only as bounded summaries.
+- Beacon output should be NDJSON: typed events followed by one final report.
+- Beacons are hints during execution; final report is authoritative after execution.
+
+Next Major Theme: JVM Diagnostic Intelligence
+---------------------------------------------
+Move beyond CLI plumbing into a deterministic JVM failure taxonomy and source-joining pipeline.
+
+Project Shapes To Support
+-------------------------
+- Plain Java Maven libraries.
+- Plain Java Gradle libraries.
+- Spring Boot services.
+- Multi-module Maven reactors.
+- Gradle multi-project builds.
+- Kotlin/JVM projects.
+- Quarkus services.
+- Micronaut services.
+- Test-heavy projects using JUnit, TestNG, Mockito, Cucumber.
+- Wrapper-driven projects using `mvnw`, `gradlew`, or enterprise scripts.
+- Later: Scala/SBT.
+- Later: Android/Gradle as possibly separate analyzer scope.
+
+Build Tool Coverage
+-------------------
+- Maven:
+  - lifecycle phases
+  - plugin resolution failures
+  - dependency resolution failures
+  - compiler errors
+  - Surefire reports
+  - Failsafe reports
+  - multi-module reactor summary
+- Gradle:
+  - task failures
+  - dependency resolution failures
+  - test reports
+  - daemon/configuration errors
+  - Kotlin compile errors
+
+JVM Failure Families
+--------------------
+- `build.tool`
+- `dependency.resolution`
+- `compile.error`
+- `test.failure`
+- `runtime.exception`
+- `spring.startup`
+- `database.integration`
+- `http.integration`
+- `container.integration`
+- `coverage.quality_gate`
+- `static.analysis`
+- `jvm.environment`
+
+High-Value Failure Shapes
+-------------------------
+- Maven/Gradle command not found.
+- Invalid or missing `JAVA_HOME`.
+- Dependency could not resolve.
+- Plugin could not resolve.
+- Java compiler error.
+- Kotlin compiler error.
+- JUnit assertion failure.
+- JUnit error/exception.
+- Surefire report pointer.
+- Failsafe report pointer.
+- Spring `BeanCreationException`.
+- Spring `UnsatisfiedDependencyException`.
+- Spring `ApplicationContext` failed to start.
+- Hibernate `LazyInitializationException`.
+- Database connection refused.
+- Database auth failure.
+- Missing schema/table/column.
+- HTTP connection refused.
+- Port already in use.
+- Testcontainers Docker unavailable.
+- Mockito verification failure.
+- WireMock/server integration failure.
+- JaCoCo coverage threshold failure.
+- Checkstyle failure.
+- SpotBugs failure.
+- PMD failure.
+- Spotless formatting failure.
+- Lombok annotation processor issue.
+- `NoSuchMethodError`.
+- `ClassNotFoundException`.
+- `NoClassDefFoundError`.
+- `OutOfMemoryError` heap.
+- `OutOfMemoryError` metaspace.
+- Java class file version mismatch.
+
+Data Sources To Join
+--------------------
+- Console stdout/stderr.
+- `target/surefire-reports/*.txt`
+- `target/surefire-reports/*.xml`
+- `target/failsafe-reports/*.txt`
+- `target/failsafe-reports/*.xml`
+- `target/site/jacoco/jacoco.xml`
+- `pom.xml`
+- Maven reactor summary.
+- Gradle build files.
+- Gradle `build/test-results/test/*.xml`
+- Gradle `build/reports/tests/test/*`
+- Dependency tree output, later cached per run/session.
+- Git diff/blame, later.
+- CI history, later.
+- Docker/Testcontainers logs, later.
+
+Proposed JVM Module Roadmap
+---------------------------
+- Add `DiagnosticSource` abstraction.
+- Refactor Surefire joining into the source abstraction.
+- Add Maven console parser:
+  - dependency resolution
+  - plugin resolution
+  - compiler errors
+  - surefire/failsafe pointers
+  - reactor summary
+- Add Failsafe collector/parser.
+- Add JaCoCo collector/parser.
+- Add Spring startup parser.
+- Add Gradle console parser.
+- Add Gradle test-result collector.
+- Add deterministic ranking of root causes across sources.
+
+Suggested Future Module Layout
+------------------------------
+- `src/analyzer/jvm/sources.rs`
+- `src/analyzer/jvm/maven.rs`
+- `src/analyzer/jvm/gradle.rs`
+- `src/analyzer/jvm/surefire.rs`
+- `src/analyzer/jvm/failsafe.rs`
+- `src/analyzer/jvm/jacoco.rs`
+- `src/analyzer/jvm/spring.rs`
+- `src/analyzer/jvm/parser.rs`
+- `src/analyzer/jvm/classifier.rs`
+
+Near-Term Implementation Tasks
+------------------------------
+1. Add a `DiagnosticSource` data model:
+   - source kind
+   - path or stream name
+   - content
+   - byte count
+2. Move console output and Surefire reports into source collection.
+3. Parse Surefire XML, not only `.txt`.
+4. Add Maven compiler error detection.
+5. Add Maven plugin/dependency resolution as structured data.
+6. Add Maven Failsafe report support.
+7. Add JaCoCo threshold failure support.
+8. Add Spring Boot startup exception shapes.
+9. Improve beacon detector to use the same parser/classifier primitives as final reports.
+10. Add fixture-based tests for each failure shape.
+
+OSS/Engineering Quality Tasks
+-----------------------------
+- Keep CLI stable and small.
+- Keep analyzers modular and independently testable.
+- Avoid long natural-language output in default diagnostics.
+- Keep output token-bounded.
+- Add sample fixture logs under `tests/fixtures/`.
+- Add snapshot-style tests for final JSON shapes.
+- Add CI for `cargo fmt --check`, `cargo clippy`, and `cargo test`.
+- Add release instructions for Windows/macOS/Linux binaries.
+- Add architecture documentation for analyzer authors.
+- Add contribution guidelines once module boundaries settle.

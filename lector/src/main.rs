@@ -1,6 +1,8 @@
 mod analyzer;
+mod beacon;
 mod cli;
 mod command;
+mod event;
 mod report;
 
 use std::env;
@@ -13,7 +15,7 @@ use crate::analyzer::CommandOutput;
 use crate::cli::{Cli, Command};
 
 fn main() -> Result<()> {
-    if env::args_os().len() == 1 {
+    if stdin_mode_requested() {
         if io::stdin().is_terminal() {
             Cli::command().print_help()?;
             println!();
@@ -31,6 +33,7 @@ fn main() -> Result<()> {
 
         let cwd_path = env::current_dir()?;
         let cwd = cwd_path.display().to_string();
+        let json_stream = env::args_os().any(|arg| arg == "--json-stream");
         let output = CommandOutput {
             command: vec!["<stdin>".to_string()],
             cwd,
@@ -41,7 +44,11 @@ fn main() -> Result<()> {
         };
         let analyzer = analyzer::select(None, &output.command);
         let report = analyzer.analyze(&output);
-        println!("{}", serde_json::to_string_pretty(&report)?);
+        if json_stream {
+            command::emit_stdin_stream(&output, report)?;
+        } else {
+            println!("{}", serde_json::to_string_pretty(&report)?);
+        }
         return Ok(());
     }
 
@@ -49,10 +56,20 @@ fn main() -> Result<()> {
 
     match cli.command {
         Command::Run(args) => {
-            let report = command::run(args)?;
-            println!("{}", serde_json::to_string_pretty(&report)?);
+            if args.json_stream {
+                command::run_json_stream(args)?;
+            } else {
+                let report = command::run(args)?;
+                println!("{}", serde_json::to_string_pretty(&report)?);
+            }
         }
     }
 
     Ok(())
+}
+
+fn stdin_mode_requested() -> bool {
+    let mut args = env::args_os();
+    let _program = args.next();
+    args.all(|arg| arg == "--json-stream")
 }
