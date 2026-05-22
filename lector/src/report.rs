@@ -1,4 +1,8 @@
 use serde::Serialize;
+use uuid::Uuid;
+
+pub const DEFAULT_STDOUT_EXCERPT_CHARS: usize = 4000;
+pub const DEFAULT_USER_FRAME_LIMIT: usize = 8;
 
 #[derive(Debug, Serialize)]
 pub struct DiagnosticReport {
@@ -17,15 +21,19 @@ pub struct DiagnosticReport {
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "snake_case")]
+#[allow(dead_code)]
 pub enum ProblemScope {
     Internal,
     External,
+    None,
     Unknown,
 }
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "snake_case")]
+#[allow(dead_code)]
 pub enum Verdict {
+    Passed,
     New,
     Infra,
     Unknown,
@@ -50,6 +58,7 @@ pub enum Confidence {
 pub struct Evidence {
     pub summary: Option<String>,
     pub exception: Option<String>,
+    pub stdout_excerpt: Option<String>,
     pub user_frame_chain: Vec<StackFrame>,
 }
 
@@ -65,4 +74,25 @@ pub struct StackFrame {
 pub struct Filtered {
     pub framework_frames: usize,
     pub raw_bytes: usize,
+}
+
+pub fn new_run_id() -> String {
+    format!(
+        "r_{}",
+        Uuid::new_v4()
+            .simple()
+            .to_string()
+            .chars()
+            .take(8)
+            .collect::<String>()
+    )
+}
+
+pub fn tail_chars(value: &str, max_chars: usize) -> String {
+    let chars: Vec<char> = value.chars().collect();
+    if chars.len() <= max_chars {
+        value.to_string()
+    } else {
+        chars[chars.len() - max_chars..].iter().collect()
+    }
 }

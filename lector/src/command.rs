@@ -5,12 +5,11 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use anyhow::{bail, Context, Result};
-use uuid::Uuid;
 
 use crate::analyzer::{self, CommandOutput};
 use crate::cli::RunArgs;
 use crate::report::{
-    Confidence, DiagnosticReport, Evidence, Filtered, ProblemScope, RootCause, Verdict,
+    new_run_id, Confidence, DiagnosticReport, Evidence, Filtered, ProblemScope, RootCause, Verdict,
 };
 
 pub fn run(args: RunArgs) -> Result<DiagnosticReport> {
@@ -125,15 +124,7 @@ fn executable_candidates(program: &str) -> Vec<OsString> {
 }
 
 fn command_start_failure(command: Vec<String>, cwd: String, error: io::Error) -> DiagnosticReport {
-    let run_id = format!(
-        "r_{}",
-        Uuid::new_v4()
-            .simple()
-            .to_string()
-            .chars()
-            .take(8)
-            .collect::<String>()
-    );
+    let run_id = new_run_id();
     let executable = command.first().cloned().unwrap_or_default();
 
     DiagnosticReport {
@@ -153,6 +144,7 @@ fn command_start_failure(command: Vec<String>, cwd: String, error: io::Error) ->
         evidence: Evidence {
             summary: Some(error.to_string()),
             exception: None,
+            stdout_excerpt: None,
             user_frame_chain: Vec::new(),
         },
         filtered: Filtered::default(),
